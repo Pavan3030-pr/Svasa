@@ -891,7 +891,7 @@ setLanguage(st.lang);
 $('qs').onclick=e=>{const b=e.target.closest('button');if(b)return ask(b.textContent,b.dataset.en);};
 $('af').onsubmit=e=>{e.preventDefault();const v=$('aq').value;$('aq').value='';return ask(v);};
 pushMessage('a','Hi, I am Svasa. Ask me about the air in your city, when to go out, or whether you need a mask.');
-return {ask,refreshMode,invalidate,isBusy:()=>busy};
+return {ask,refreshMode,getCapabilities,invalidate,isBusy:()=>busy};
 });
 
 ;
@@ -1061,7 +1061,7 @@ async function reverse(lat, lon) {
 async function loadStation() {
   const p = st.place, gc = $('gcard'); gc.hidden = false; $('gs').textContent='Checking monitoring-station availability…'; if (!p || st.demo || st.stale || !location.protocol.startsWith('http')) { $('gs').textContent='Fresh model data required for a station comparison.'; return; }
   try {
-    const cfg=await getCapabilities();if(st.place!==p)return;
+    const cfg=await assistant.getCapabilities();if(st.place!==p)return;
     if(cfg&&cfg.stations===false){$('gs').textContent='Ground monitoring is not configured. Showing model estimates only.';return;}
     const r = await fetch(`/api/stations?lat=${p.lat}&lon=${p.lon}`,{signal:AbortSignal.timeout(12000)}); if (!r.ok) { if(st.place===p)$('gs').textContent='Station data unavailable. Showing model estimates only.';return; }
     const j = await r.json(); if (st.place === p&&st.data) drawStation(j.station);

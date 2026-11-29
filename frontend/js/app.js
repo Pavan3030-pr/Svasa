@@ -164,7 +164,7 @@ async function reverse(lat, lon) {
 async function loadStation() {
   const p = st.place, gc = $('gcard'); gc.hidden = false; $('gs').textContent='Checking monitoring-station availability…'; if (!p || st.demo || st.stale || !location.protocol.startsWith('http')) { $('gs').textContent='Fresh model data required for a station comparison.'; return; }
   try {
-    const cfg=await getCapabilities();if(st.place!==p)return;
+    const cfg=await assistant.getCapabilities();if(st.place!==p)return;
     if(cfg&&cfg.stations===false){$('gs').textContent='Ground monitoring is not configured. Showing model estimates only.';return;}
     const r = await fetch(`/api/stations?lat=${p.lat}&lon=${p.lon}`,{signal:AbortSignal.timeout(12000)}); if (!r.ok) { if(st.place===p)$('gs').textContent='Station data unavailable. Showing model estimates only.';return; }
     const j = await r.json(); if (st.place === p&&st.data) drawStation(j.station);

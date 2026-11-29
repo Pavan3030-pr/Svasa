@@ -80,5 +80,5 @@ setLanguage(st.lang);
 $('qs').onclick=e=>{const b=e.target.closest('button');if(b)return ask(b.textContent,b.dataset.en);};
 $('af').onsubmit=e=>{e.preventDefault();const v=$('aq').value;$('aq').value='';return ask(v);};
 pushMessage('a','Hi, I am Svasa. Ask me about the air in your city, when to go out, or whether you need a mask.');
-return {ask,refreshMode,invalidate,isBusy:()=>busy};
+return {ask,refreshMode,getCapabilities,invalidate,isBusy:()=>busy};
 });
