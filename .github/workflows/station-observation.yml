@@ -2,7 +2,7 @@ name: SVASA independent station observation
 on:
   push:
     branches: [main]
-    paths: ['scripts/station-observation.js', 'backend/lib/openaq.js', '.github/workflows/station-observation.yml']
+    paths: ['scripts/station-observation.js', 'tests/station-observation.test.js', 'backend/lib/openaq.js', '.github/workflows/station-observation.yml']
   schedule:
     - cron: '43 */6 * * *'
   workflow_dispatch:
