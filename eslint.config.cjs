@@ -16,6 +16,8 @@ module.exports=[
  {files:['frontend/js/**/*.js'],languageOptions:{ecmaVersion:'latest',sourceType:'script',globals:{...globals.browser,...globals.commonjs}},rules},
  {files:['frontend/sw.js'],languageOptions:{ecmaVersion:'latest',sourceType:'script',globals:globals.serviceworker},rules},
  {files:['backend/**/*.js','api/**/*.js','scripts/**/*.{js,cjs}','eslint.config.cjs'],languageOptions:{ecmaVersion:'latest',sourceType:'commonjs',globals:globals.node},rules},
+ // The demo recorder executes these callbacks inside Chromium.
+ {files:['scripts/demo-record.cjs'],languageOptions:{globals:globals.browser}},
  // Playwright evaluate callbacks execute in the browser; tests also use Node.
  {files:['tests/**/*.js'],languageOptions:{ecmaVersion:'latest',sourceType:'commonjs',globals:{...globals.node,...globals.browser}},rules}
 ];
