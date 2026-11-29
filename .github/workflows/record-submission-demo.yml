@@ -1,0 +1,44 @@
+name: Record SVASA submission demo
+on:
+  push:
+    branches: ['submission/demo-video-20261129']
+permissions:
+  contents: read
+jobs:
+  record:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+      - name: Install recording dependencies
+        run: |
+          npm ci
+          npm install --no-save --package-lock=false playwright
+          npx playwright install --with-deps chromium
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg espeak-ng
+      - name: Synthesize narration
+        run: |
+          mkdir -p demo-output
+          python3 -m venv /tmp/svasa-voice
+          if /tmp/svasa-voice/bin/pip -q install piper-tts && curl -fsSL --connect-timeout 15 --max-time 120 https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/medium/en_US-lessac-medium.onnx -o /tmp/voice.onnx && curl -fsSL --connect-timeout 15 --max-time 30 https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/medium/en_US-lessac-medium.onnx.json -o /tmp/voice.onnx.json; then
+            /tmp/svasa-voice/bin/python scripts/demo-voice.py
+          else
+            python3 scripts/demo-voice.py
+          fi
+      - name: Capture actual production browser actions
+        run: node scripts/demo-record.cjs
+      - name: Render and validate MP4
+        run: python3 scripts/demo-render.py
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: SVASA-submission-demo
+          path: |
+            demo-output/SVASA-Submission.mp4
+            demo-output/evidence.json
+          retention-days: 7
+          compression-level: 0
