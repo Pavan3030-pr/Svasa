@@ -94,6 +94,8 @@ Shared decision logic: `frontend/js/core.js` and `frontend/js/intelligence.js`. 
 
 ## Verification
 
+- Static source analysis checks handwritten JavaScript for undefined names, duplicate keys/arguments, unreachable code and other definite logic errors. Generated bundles are separately checked against canonical sources. Reproduce locally with `npm install --no-save --package-lock=false --ignore-scripts eslint@9.39.1 globals@16.5.0` followed by `npm run lint`.
+
 - [GitHub Actions](https://github.com/Pavan3030-pr/Svasa/actions): unit, contract, outage, security, desktop/mobile browser and real production journeys. Automated axe WCAG A/AA checks reject detected violations in tested views.
 - [Release evidence](docs/RELEASE-EVIDENCE.md): the seeded 500-case exhaustive optimizer comparison passed on commit `ecdd6e4` (488 feasible cases and 23,470 enumerated candidate schedules). Synthetic validation only.
 - Lighthouse gates require at least 90 performance, 100 accessibility, 95 best practices and 95 SEO for tested pages; these are engineering floors, not promises of perfect field scores.

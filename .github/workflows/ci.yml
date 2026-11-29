@@ -1,7 +1,7 @@
 name: SVASA checks
 on:
   push:
-    branches: [main]
+    branches: [main, quality/source-gate-20261129]
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,6 +22,10 @@ jobs:
         run: npm run security:secrets
       - name: JavaScript syntax
         run: find frontend backend api tests -name '*.js' -print0 | xargs -0 -n1 node --check
+      - name: Install pinned static analysis tools
+        run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund eslint@9.39.1 globals@16.5.0
+      - name: Static source analysis
+        run: npm run lint
       - name: Unit and mocked integration tests
         run: npm test
       - name: Local HTTP smoke check

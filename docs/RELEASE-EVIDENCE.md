@@ -71,3 +71,7 @@ Extracted forecast visualization and decision-lab UI into independently instanti
 ### Assistant maintainability and lifecycle
 
 The 30 quick questions now use one immutable shared browser/API catalog. The assistant controller has an explicit request and UI dependency boundary; its tests cover context invalidation, duplicate-request prevention, five-language rendering, network fallback and emergency bypass. The API uses one grounded-response builder for all three guidance sources. Existing algorithms and source labels remain unchanged. Test assertions do not constitute independent clinical validation.
+
+### Static source quality gate
+
+Added a pinned development-only ESLint gate for undefined references, unreachable code, duplicate keys/arguments, invalid function assignments, unsafe finally control flow and constant binary-expression mistakes. Canonical frontend, backend, API, test and utility sources are covered; generated bundles retain their exact synchronization checks. The gate runs before the full integration and browser suites. No production dependencies or UI changes are introduced.
