@@ -697,7 +697,6 @@ root.addEventListener('svasa-alert-settings',initPush);
 ;
 /* Forecast and dashboard presentation. No provider access or persistent state. */
 (function(root,factory){'use strict';if(typeof module==='object'&&module.exports)module.exports=factory;else root.SvasaCharts={init:factory};})(typeof window==='undefined'?globalThis:window,function({S,$,esc,legend,getState,viewportWidth}){
-'use strict';
 function drawChart(h, win) {
   if (!h.length) { $('chart').innerHTML = '<p class="muted">No hourly forecast available.</p>'; return; }
   const L = 34, W = Math.max(680, h.length * 26 + L + 8), H = 220, top = 18, base = H - 28;
@@ -748,7 +747,6 @@ return {drawChart,drawHistory,renderScale,drawStrip,drawDisp};
 ;
 /* Indoor, travel and family scenario controllers. Computation remains in intelligence.js. */
 (function(root,factory){'use strict';if(typeof module==='object'&&module.exports)module.exports=factory;else root.SvasaDecisionLabs={init:factory};})(typeof window==='undefined'?globalThis:window,function({$,queryAll,S,I,esc,fmtTime,forecast,getPlace,getFamily}){
-'use strict';
 function resetLabs(){
  $('indoorresult').textContent='Use a fresh forecast and compare scenarios.';
  $('travelresult').textContent='Enter both factors to compare travel choices.';

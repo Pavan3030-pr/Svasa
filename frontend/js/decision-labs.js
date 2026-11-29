@@ -1,6 +1,5 @@
 /* Indoor, travel and family scenario controllers. Computation remains in intelligence.js. */
 (function(root,factory){'use strict';if(typeof module==='object'&&module.exports)module.exports=factory;else root.SvasaDecisionLabs={init:factory};})(typeof window==='undefined'?globalThis:window,function({$,queryAll,S,I,esc,fmtTime,forecast,getPlace,getFamily}){
-'use strict';
 function resetLabs(){
  $('indoorresult').textContent='Use a fresh forecast and compare scenarios.';
  $('travelresult').textContent='Enter both factors to compare travel choices.';

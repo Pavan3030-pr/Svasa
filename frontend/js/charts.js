@@ -1,6 +1,5 @@
 /* Forecast and dashboard presentation. No provider access or persistent state. */
 (function(root,factory){'use strict';if(typeof module==='object'&&module.exports)module.exports=factory;else root.SvasaCharts={init:factory};})(typeof window==='undefined'?globalThis:window,function({S,$,esc,legend,getState,viewportWidth}){
-'use strict';
 function drawChart(h, win) {
   if (!h.length) { $('chart').innerHTML = '<p class="muted">No hourly forecast available.</p>'; return; }
   const L = 34, W = Math.max(680, h.length * 26 + L + 8), H = 220, top = 18, base = H - 28;
