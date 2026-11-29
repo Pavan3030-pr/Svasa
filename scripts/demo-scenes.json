@@ -1,0 +1,34 @@
+[
+  {
+    "title": "The problem",
+    "script": "Air quality numbers tell us how polluted the air is, but not how to plan our day. Svasa turns live modelled air quality into practical decisions for individuals and families. This is the deployed application, not a mockup."
+  },
+  {
+    "title": "Personalized guidance",
+    "script": "Choose a city and a health profile. Svasa shows current modelled air quality, personalized precautions and the best upcoming forecast window. AirTrust compares nearby monitoring data with the model, clearly identifying stale readings and discrepancies."
+  },
+  {
+    "title": "Forecast and planning",
+    "script": "Explore hourly pollution forecasts and recent history. Instead of just reading a chart, open the planner and enter your activities, preferred times and flexibility. Svasa preserves essential commitments while finding a lower pollution routine."
+  },
+  {
+    "title": "Parallel futures and proof",
+    "script": "Compare your original routine with the optimized alternative. Choose lower pollution, a closer routine, or forecast resilience. The resilience engine stress tests the schedule against forecast changes. An exportable decision certificate verifies the optimum under the stated model, not medical safety."
+  },
+  {
+    "title": "Indoor and sustainable choices",
+    "script": "The indoor air lab compares room scenarios with and without filtration. The travel decision engine compares two transport choices using duration, an ambient pollution proxy, and illustrative emissions factors. These are transparent estimates, not measured personal exposure."
+  },
+  {
+    "title": "Family protection",
+    "script": "Create local family profiles for different sensitivities. Svasa finds a shared forecast window and considers the most sensitive family member, so the recommended routine does not overlook vulnerable people."
+  },
+  {
+    "title": "Grounded multilingual assistant",
+    "script": "Ask Svasa provides grounded guidance in five languages. Verified quick answers use current model data without consuming Gemini quota. Free text uses Gemini when available, and a clearly labelled rule based fallback during provider outages."
+  },
+  {
+    "title": "Impact and trust",
+    "script": "Save the optimized plan, review projected impact, and export the report. Svasa also supports installable app controls, notifications and offline safeguards. Live guidance requires fresh data. Svasa moves from air quality awareness to explainable, actionable decisions."
+  }
+]
