@@ -59,3 +59,7 @@ The independent observation run 46101582501 matched three public cities; station
 ## Release checks versus live-provider qualification
 
 Prior strict run 46104678988 attempt 2 failed under shared cooldown; the previous attempt reported a daily quota limit. Persisted bounded cooldown diagnostics now survive cross-instance requests. Standard production checks now require ten multilingual verified guidance/factual requests in addition to the existing fallback/live smoke and security checks. The separately named strict live workflow is on demand, still fails if any language lacks a validated real Gemini response, and is not a release-pass claim. Historical failures are preserved.
+
+### Final submission hardening
+
+Added deterministic HTTP boundary and static asset tests, representation-specific ETags and HEAD handling, symlink containment, and a bounded service-worker app-shell cache. These changes preserve deployed feature behavior. The release gate continues to require its full browser and security suites. No additional Gemini quota or external spend is required by these new checks.

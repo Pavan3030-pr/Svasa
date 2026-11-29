@@ -1,13 +1,11 @@
 'use strict';
 // Local / container server: serves frontend/ and the same API handlers used on Vercel.
-const http = require('http'), fs = require('fs'), path = require('path'), zlib=require('node:zlib');
+const http = require('http'), path = require('path');
 const ask = require('./routes/ask'), stations = require('./routes/stations'), health = require('./routes/health'), g = require('./lib/guard');
 const FRONT = path.resolve(__dirname, '../frontend');
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png' };
+const assets=require('./lib/static-assets').createStaticAssets(FRONT);
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'sha256-BvFMErCkUohRRilXxZWUGJSAcT18mAhysFW8sORG4W4=' 'sha256-YvNIR06obmfiaTwEbLxtZSnSsper2FIWQMjbXUnD7MU='; style-src-attr 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://*.open-meteo.com https://api.bigdatacloud.net; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; frame-ancestors 'none'";
 const HEAD = { 'Content-Security-Policy': CSP, 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer', 'Strict-Transport-Security': 'max-age=63072000; includeSubDomains', 'Permissions-Policy': 'geolocation=(self), camera=(), microphone=(), payment=()', 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Resource-Policy': 'same-origin', 'Cache-Control': 'no-cache' };
-const staticCache=new Map();
-function staticAsset(file){const stat=fs.statSync(file),old=staticCache.get(file);if(old&&old.mtime===stat.mtimeMs)return old;const raw=fs.readFileSync(file),type=MIME[path.extname(file)],compressible=/^(text\/|application\/json|image\/svg\+xml)/.test(type),gz=compressible&&raw.length>=1024?zlib.gzipSync(raw):null;const v={mtime:stat.mtimeMs,raw,gz,type};staticCache.set(file,v);return v;}
 function send(res, code, body, type, extra) {
   res.writeHead(code, Object.assign({ 'Content-Type': type || 'application/json' }, HEAD, res.getHeader('Cache-Control')?{'Cache-Control':res.getHeader('Cache-Control')}:{}, extra || {}));
   res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body));
@@ -31,6 +29,9 @@ const server = http.createServer(async (req, res) => {
       return send(res, r.status, r.body);
     }
     if (url === '/api/push-dispatch') {const r=await require('./routes/push')({method:req.method,headers:req.headers,query:{dispatch:'1'}});return send(res,r.status,r.body,null,{'Cache-Control':'no-store'});}
+    if ((url==='/api/ask'||url==='/api/push')&&req.method==='POST'){
+      const envelope=g.requestEnvelope(req.headers);if(envelope){req.resume();return send(res,envelope,{error:envelope===413?'Request too large':'Invalid request encoding or length'});}
+    }
     if (url === '/api/push') {
       let body=null;if(req.method==='POST'){try{body=JSON.parse(await readBody(req));}catch(e){return send(res,e.code===413?413:400,{error:'Invalid request'});}}
       const r=await require('./routes/push')({method:req.method,headers:req.headers,query:Object.fromEntries(new URL(req.url,'http://x').searchParams),body,ip:g.ip(req)});return send(res,r.status,r.body,null,{'Cache-Control':'no-store'});
@@ -43,9 +44,10 @@ const server = http.createServer(async (req, res) => {
       const r = await ask({ method: req.method, headers: req.headers, body, ip: g.ip(req) });
       return send(res, r.status, r.body, null, r.headers);
     }
-    if (req.method === 'GET') {
-      let f; try { f = path.resolve(FRONT, '.' + decodeURIComponent(url === '/' ? '/index.html' : url)); } catch (_) { return send(res, 400, { error: 'Bad request' }); }
-      if (f.startsWith(FRONT + path.sep) && MIME[path.extname(f)] && fs.existsSync(f) && fs.statSync(f).isFile()) {const asset=staticAsset(f),gzip=asset.gz&&/(?:^|,\s*)gzip(?:\s*;\s*q=(?!0(?:\.0*)?(?:,|$))[^,]+)?(?:,|$)/i.test(req.headers['accept-encoding']||'');return send(res,200,gzip?asset.gz:asset.raw,asset.type,{Vary:'Accept-Encoding',...(gzip?{'Content-Encoding':'gzip'}:{})});}
+    if (req.method === 'GET'||req.method==='HEAD') {
+      const r=assets.response(url,req.headers,req.method);
+      if(r?.status===400)return send(res,400,{error:'Bad request'});
+      if(r)return send(res,r.status,r.body,r.type,r.headers);
     }
     send(res, 404, { error: 'Not found' });
   } catch (e) { send(res, 500, { error: 'Server error' }); }

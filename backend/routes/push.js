@@ -11,6 +11,7 @@ module.exports=async function route(req){
  if(req.method==='GET')return R(200,{enabled:push.configured(),publicKey:push.configured()?process.env.VAPID_PUBLIC_KEY:null,subscriptionLimit:push.capacity()});
  if(req.method!=='POST')return R(405,{error:'GET or POST only'});
  if(!g.sameOrigin(req.headers)||!g.isJson(req.headers))return R(403,{error:'Invalid request origin or type'});
+ const envelope=g.requestEnvelope(req.headers);if(envelope)return R(envelope,{error:envelope===413?'Request too large':'Invalid request encoding or length'});
  if(g.tooBig(req.body))return R(413,{error:'Request too large'});
  if(!push.configured())return R(503,{error:'Push not configured'});
  try{

@@ -11,6 +11,7 @@ app.listen(0,async()=>{const B='http://127.0.0.1:'+app.address().port;
  const ctx={aqi:160,city:'Delhi',profile:'asthma',dominant:'pm2_5',trend:'rising',window:{start:'2026-11-19T05:00',end:'2026-11-19T06:00',avg:90},wx:{t:20,h:50,w:5},lang:'en'};
  let r=await fetch(B+'/api/health');assert.equal(r.headers.get('cache-control'),'no-store');assert.equal((await r.json()).ai,true);console.log('ok - health');
  r=await fetch(B+'/');assert.equal(r.status,200);assert.ok(r.headers.get('content-security-policy'));console.log('ok - static + CSP');
+ const etag=r.headers.get('etag');assert.ok(etag);const cached=await fetch(B+'/',{headers:{'If-None-Match':etag}});assert.equal(cached.status,304);assert.equal(await cached.text(),'');const head=await fetch(B+'/',{method:'HEAD'});assert.equal(head.status,200);assert.equal(head.headers.get('etag'),etag);assert.equal(await head.text(),'');
  for(const p of ['/server.js','/../etc/passwd','/package.json','/tests/test.js']){r=await fetch(B+p);assert.equal(r.status,404)}console.log('ok - no source leakage');
  r=await post({q:'Can I run?',ctx});assert.equal(r.headers.get('cache-control'),'no-store');let j=await r.json();assert.equal(r.status,200);assert.match(j.answer,/Wear N95/);assert.match(j.answer,/Data used/);assert.match(j.answer,/keyok/);assert.equal(j.evidence.aqi,160);console.log('ok - gemini proxy');
  const before=aiHits;r=await post({q:'I cannot breathe'});j=await r.json();assert.equal(j.source,'safety');assert.equal(aiHits,before);console.log('ok - safety skips AI');

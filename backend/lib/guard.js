@@ -39,5 +39,12 @@ async function reserveModelAttempt(){
 }
 function sameOrigin(h){if(h['sec-fetch-site']==='cross-site')return false;const o=h.origin;if(!o)return true;try{const u=new URL(o);return ['https:','http:'].includes(u.protocol)&&!u.username&&!u.password&&u.origin===o&&u.host===h.host&&(!process.env.VERCEL||u.protocol==='https:');}catch(_){return false;}}
 const isJson=h=>/^application\/json(?:\s*;|\s*$)/i.test(h['content-type']||'');
+// Reject oversized wire bodies even if parsing would collapse whitespace/keys.
+function requestEnvelope(h){
+ const length=h?.['content-length'],encoding=h?.['content-encoding'];
+ if(length!==undefined){if(typeof length!=='string'||!/^\d{1,16}$/.test(length))return 400;if(Number(length)>4096)return 413;}
+ if(encoding!==undefined&&(typeof encoding!=='string'||encoding.trim().toLowerCase()!=='identity'))return 415;
+ return 0;
+}
 function tooBig(b) { try { return Buffer.byteLength(JSON.stringify(b)||'', 'utf8') > 4096; } catch (_) { return true; } }
-module.exports = { ip, limited, rateLimit, providerLimit, reserveModelAttempt, retryAfterSeconds, markModelCooldown, distributedConfigured, redisConfig, sameOrigin, isJson, tooBig };
+module.exports = { ip, limited, rateLimit, providerLimit, reserveModelAttempt, retryAfterSeconds, markModelCooldown, distributedConfigured, redisConfig, sameOrigin, isJson, requestEnvelope, tooBig };

@@ -97,7 +97,7 @@ Shared decision logic: `frontend/js/core.js` and `frontend/js/intelligence.js`. 
 - [GitHub Actions](https://github.com/Pavan3030-pr/Svasa/actions): unit, contract, outage, security, desktop/mobile browser and real production journeys. Automated axe WCAG A/AA checks reject detected violations in tested views.
 - [Release evidence](docs/RELEASE-EVIDENCE.md): the seeded 500-case exhaustive optimizer comparison passed on commit `ecdd6e4` (488 feasible cases and 23,470 enumerated candidate schedules). Synthetic validation only.
 - Lighthouse gates require at least 90 performance, 100 accessibility, 95 best practices and 95 SEO for tested pages; these are engineering floors, not promises of perfect field scores.
-- The production capacity test covers 24 read-only requests at four concurrent clients, not maximum-scale load.
+- The production capacity test covers 60 read-only requests at six concurrent clients, not maximum-scale load. On verified release 339d4c7 all 60 succeeded (p95 213 ms). The same release passed 22 production browser journeys and ten production verified multilingual API cases.
 - The strict five-language Gemini evaluation requires actual model responses; explicit fallback is not a live-model pass. Provider rate limits are respected, reported and retried within bounds.
 
 Screenshots captured by the fixture browser suite document actual rendered UI with controlled data, not clinical evidence, live readings or real participant feedback. See the current CI artifacts for independent live production browser evidence.

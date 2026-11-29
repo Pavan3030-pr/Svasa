@@ -7,6 +7,7 @@ module.exports = async function ask(req) {
   if (req.method !== 'POST') return R(405, { error: 'POST only' }, { Allow: 'POST' });
   if (!g.sameOrigin(req.headers)) return R(403, { error: 'Forbidden origin' });
   if (!g.isJson(req.headers)) return R(415, { error: 'JSON required' });
+  const envelope=g.requestEnvelope(req.headers);if(envelope)return R(envelope,{error:envelope===413?'Request too large':'Invalid request encoding or length'});
   const b = req.body;
   if (g.tooBig(b)) return R(413, { error: 'Request too large' });
   if (!b || typeof b !== 'object' || Array.isArray(b) || typeof b.q!=='string' || (b.ctx!=null&&(typeof b.ctx!=='object'||Array.isArray(b.ctx)))) return R(400, { error: 'Invalid JSON' });

@@ -4,6 +4,7 @@ const assert=require('node:assert/strict'),g=require('../backend/lib/guard');
  const good={host:'example.test',origin:'https://example.test'};
  assert.equal(g.sameOrigin(good),true);assert.equal(g.sameOrigin({...good,'sec-fetch-site':'cross-site'}),false);assert.equal(g.sameOrigin({...good,origin:'https://evil.test'}),false);assert.equal(g.sameOrigin({...good,origin:'https://example.test/path'}),false);assert.equal(g.sameOrigin({...good,origin:'https://user@example.test'}),false);
  assert.equal(g.isJson({'content-type':'application/json; charset=utf-8'}),true);assert.equal(g.isJson({'content-type':'application/jsonp'}),false);
+ for(const [headers,status] of [[{},0],[{'content-length':'4096'},0],[{'content-length':'4097'},413],[{'content-length':'9999999999999999'},413],[{'content-length':'-1'},400],[{'content-length':'3,4'},400],[{'content-encoding':'gzip'},415],[{'content-encoding':'identity'},0]])assert.equal(g.requestEnvelope(headers),status);
  process.env.GEMINI_DAILY_LIMIT='2';assert.equal(g.providerLimit(),2);
  process.env.UPSTASH_REDIS_REST_URL='https://redis.example.test';process.env.UPSTASH_REDIS_REST_TOKEN='fixture';
  let used=0;global.fetch=async(url,opt)=>{assert.equal(url,'https://redis.example.test');assert.equal(opt.redirect,'error');const cmd=JSON.parse(opt.body);assert.equal(cmd[0],'EVAL');assert.match(cmd[3],/^svasa:gemini:budget:/);assert.equal(cmd[2],'2');assert.equal(cmd[4],'svasa:gemini:cooldown');assert.equal(cmd[5],'2');return {ok:true,json:async()=>({result:used++<2?1:0})};};

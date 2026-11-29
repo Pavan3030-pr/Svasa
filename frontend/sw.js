@@ -1,11 +1,12 @@
-const C = 'svasa-v63', A = ['./', 'index.html', 'app.html', 'css/styles.css', 'css/landing.css', 'css/notifications.css', 'js/app.bundle.js', 'js/landing.bundle.js', 'manifest.json', 'icon.svg'];
+const C = 'svasa-v64', A = ['./', 'index.html', 'app.html', 'css/styles.css', 'css/landing.css', 'css/notifications.css', 'js/app.bundle.js', 'js/landing.bundle.js', 'manifest.json', 'icon.svg'];
 self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(A)).then(()=>self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('svasa-') && x !== C && x !== 'svasa-inbox-v1').map(x => caches.delete(x)))).then(()=>clients.claim())));
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (u.origin !== location.origin || e.request.method !== 'GET' || u.pathname.startsWith('/api/')) return;
-  if(!A.some(a=>new URL(a,self.registration.scope).pathname===u.pathname))return;
-  e.respondWith(fetch(e.request).then(r=>{if(r.ok){const cp=r.clone();e.waitUntil(caches.open(C).then(c=>c.put(e.request,cp)).catch(()=>{}));}return r;}).catch(async()=>await caches.match(e.request)||Response.error()));
+  // Never store arbitrary query variants or redirected responses in the app-shell cache.
+  if(u.search||!A.some(a=>new URL(a,self.registration.scope).pathname===u.pathname))return;
+  e.respondWith(fetch(e.request).then(r=>{if(r.status===200&&!r.redirected){const cp=r.clone();e.waitUntil(caches.open(C).then(c=>c.put(e.request,cp)).catch(()=>{}));}return r;}).catch(async()=>await caches.match(e.request)||Response.error()));
 });
 
 self.addEventListener('message',e=>{if(e.data?.type==='svasa-worker-version'&&e.ports?.[0])e.ports[0].postMessage(C);});
