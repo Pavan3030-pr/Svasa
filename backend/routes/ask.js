@@ -1,8 +1,14 @@
 'use strict';
 const S = require('../../frontend/js/core.js'), g = require('../lib/guard'), gemini = require('../lib/gemini');
-const air = require('../lib/air-context');
+const air = require('../lib/air-context'),intents=require('../lib/verified-intents'),guidance=require('../lib/quota-guidance'),{safeDiagnostic}=require('../lib/provider-quota');
 let inflight = 0;
 const R = (status, body, headers) => ({ status, body, headers });
+// A single response contract keeps evidence identical across the three guidance modes.
+function groundedResponse(value,ctx,source,extra={}){
+ const answer=[value.recommendation,value.reason,value.limitation].join('\n');
+ const evidence={aqi:ctx.aqi,pm25:ctx.pm25,observedAt:ctx.observedAt,source:ctx.source,timezone:'UTC',window:ctx.window};
+ return R(200,{sections:value,answer:source==='gemini'?answer+'\n'+S.sources(ctx,ctx.lang)+' (UTC) · Open-Meteo / CAMS · '+ctx.observedAt:answer,source,...extra,evidence});
+}
 module.exports = async function ask(req) {
   if (req.method !== 'POST') return R(405, { error: 'POST only' }, { Allow: 'POST' });
   if (!g.sameOrigin(req.headers)) return R(403, { error: 'Forbidden origin' });
@@ -20,18 +26,17 @@ module.exports = async function ask(req) {
   try {
     let ctx;
     try { ctx=await air.verifiedContext(b.place,b.ctx&&b.ctx.profile,b.ctx&&b.ctx.lang,b.ctx&&b.ctx.hist); } catch (_) { return R(503,{error:'Verified air data unavailable'}); }
-    const intents=require('../lib/verified-intents');
     const factual=intents.factualAnswer(q,ctx);
     if(b.mode==='verified'||factual){
       const value=factual||intents.answer(q,ctx);
       if(!value)return R(400,{error:'Choose a supported verified question'});
-      return R(200,{sections:value,answer:[value.recommendation,value.reason,value.limitation].join('\n'),source:'verified',evidence:{aqi:ctx.aqi,pm25:ctx.pm25,observedAt:ctx.observedAt,source:ctx.source,timezone:'UTC',window:ctx.window}});
+      return groundedResponse(value,ctx,'verified');
     }
     const r = await gemini.generate(q, ctx);
-    if(r.reason){const value=require('../lib/quota-guidance')(ctx,q,r.reason);return R(200,{sections:value,answer:[value.recommendation,value.reason,value.limitation].join('\n'),source:'rules',reason:r.reason,...(r.diagnostic?{providerDiagnostic:require('../lib/provider-quota').safeDiagnostic(r.diagnostic)}:{}),evidence:{aqi:ctx.aqi,pm25:ctx.pm25,observedAt:ctx.observedAt,source:ctx.source,timezone:'UTC',window:ctx.window}});}
+    if(r.reason){const value=guidance(ctx,q,r.reason);return groundedResponse(value,ctx,'rules',{reason:r.reason,...(r.diagnostic?{providerDiagnostic:safeDiagnostic(r.diagnostic)}:{})});}
     if (r.error) return R(r.status, { error: r.error });
     if (r.value.kind === 'offtopic') return R(200, { answer: 'I can only help with air quality, health and outdoor planning.', source: 'offtopic' });
-    return R(200, { sections:r.value, answer: [r.value.recommendation,r.value.reason,r.value.limitation].join('\n') + '\n' + S.sources(ctx, ctx.lang) + ' (UTC) · Open-Meteo / CAMS · ' + ctx.observedAt, source: 'gemini', evidence:{aqi:ctx.aqi,pm25:ctx.pm25,observedAt:ctx.observedAt,source:ctx.source,timezone:'UTC',window:ctx.window} });
+    return groundedResponse(r.value,ctx,'gemini');
   } catch (e) { return R(502, { error: 'AI request failed' }); } finally { inflight--; }
 };
 

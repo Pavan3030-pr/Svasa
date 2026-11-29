@@ -67,3 +67,7 @@ Added deterministic HTTP boundary and static asset tests, representation-specifi
 ### Controller decomposition
 
 Extracted forecast visualization and decision-lab UI into independently instantiable controllers. Existing algorithms, output text and layout are preserved. A dedicated test exercises rendering, stale-state suppression, input escaping, examples and change invalidation without a browser. Generated bundles remain reproducible and the browser regression suite remains mandatory.
+
+### Assistant maintainability and lifecycle
+
+The 30 quick questions now use one immutable shared browser/API catalog. The assistant controller has an explicit request and UI dependency boundary; its tests cover context invalidation, duplicate-request prevention, five-language rendering, network fallback and emergency bypass. The API uses one grounded-response builder for all three guidance sources. Existing algorithms and source labels remain unchanged. Test assertions do not constitute independent clinical validation.

@@ -1,6 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'),V=require('../backend/lib/verified-intents'),route=require('../backend/routes/ask'),S=require('../frontend/js/core');
 (async()=>{
+ assert.equal(V.questions,require('../frontend/js/assistant-catalog'));assert.ok(Object.values(V.questions).every(x=>x.length===6));
  const scripts={en:/[A-Za-z]/,hi:/[\u0900-\u097f]/,te:/[\u0c00-\u0c7f]/,ta:/[\u0b80-\u0bff]/,bn:/[\u0980-\u09ff]/};let cases=0;
  for(const [lang,questions] of Object.entries(V.questions))for(const profile of Object.keys(S.PROFILES))for(const aqi of [25,75,150,250,350]){
   const ctx={lang,profile,aqi,dominant:'pm2_5',window:{start:'2026-11-27T10:00',end:'2026-11-27T12:00',avg:60}};

@@ -6,8 +6,8 @@ const GEO = 'https://geocoding-api.open-meteo.com/v1/search';
 const WX = 'https://api.open-meteo.com/v1/forecast';
 const VIEWS = ['today', 'hourly', 'plan', 'cities', 'breathe', 'ask', 'family', 'reports'];
 const st = { profile: 'general', place: null, data: null, wx: null, demo: false, stale: null, ctx: null, lang: 'en', hist: [], serverAI: false };
-let capabilities=null,reportController=null;
-let busy = false, cmp = [], lastLvl = null, lastAlertProfile=null, alertsOn = false, deferredInstall = null, suggTimer, inbox=null;
+let reportController=null;
+let cmp = [], lastLvl = null, lastAlertProfile=null, alertsOn = false, deferredInstall = null, suggTimer, inbox=null;
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const store = {
@@ -232,39 +232,7 @@ function plan() {
 }
 
 /* ---------- assistant ---------- */
-const QS = ['Can I run outside?', 'Do I need a mask?', 'Best time to go out?', 'Should I open windows?', 'Is it safe for my child?', 'What is polluting the air?'];
-const UI = {
-  en: { ph: 'Can I run outside today?', send: 'Send', qs: QS },
-  hi: { ph: 'आज क्या मैं बाहर दौड़ सकता हूँ?', send: 'भेजें', qs: ['क्या मैं बाहर दौड़ सकता हूँ?', 'क्या मुझे मास्क चाहिए?', 'बाहर जाने का सबसे अच्छा समय?', 'क्या खिड़कियाँ खोलूँ?', 'क्या यह मेरे बच्चे के लिए सुरक्षित है?', 'हवा में क्या प्रदूषण है?'] },
-  te: { ph: 'ఈ రోజు బయట పరిగెత్తవచ్చా?', send: 'పంపండి', qs: ['నేను బయట పరిగెత్తవచ్చా?', 'నాకు మాస్క్ అవసరమా?', 'బయటకు వెళ్లడానికి ఉత్తమ సమయం?', 'కిటికీలు తెరవాలా?', 'ఇది నా బిడ్డకు సురక్షితమా?', 'గాలిలో ఏ కాలుష్యం ఉంది?'] },
-  ta: { ph: 'இன்று வெளியே ஓடலாமா?', send: 'அனுப்பு', qs: ['நான் வெளியே ஓடலாமா?', 'எனக்கு முகக்கவசம் தேவையா?', 'வெளியே செல்ல சிறந்த நேரம்?', 'ஜன்னல்களைத் திறக்கலாமா?', 'இது என் குழந்தைக்கு பாதுகாப்பானதா?', 'காற்றில் என்ன மாசு உள்ளது?'] },
-  bn: { ph: 'আজ কি বাইরে দৌড়াতে পারি?', send: 'পাঠান', qs: ['আমি কি বাইরে দৌড়াতে পারি?', 'আমার কি মাস্ক দরকার?', 'বাইরে যাওয়ার সেরা সময় কখন?', 'জানালা খুলব কি?', 'এটা কি আমার সন্তানের জন্য নিরাপদ?', 'বাতাসে কী দূষণ আছে?'] }
-};
-function setAskLang(l) {
-  const u = UI[l] || UI.en; $('aq').placeholder = u.ph; $('af').querySelector('button').textContent = u.send;
-  $('qs').innerHTML = u.qs.map((q, i) => `<button type="button" class="chip" data-en="${esc(QS[i])}">${esc(q)}</button>`).join('');
-}
-function pushMsg(role, text, cls) {
-  const m = document.createElement('div'); m.className = 'msg ' + role + (cls ? ' ' + cls : ''); m.textContent = text;
-  $('log').appendChild(m); $('log').scrollTop = $('log').scrollHeight; return m;
-}
-async function viaServer(q,verified=false) {
-  const r = await fetch('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal:AbortSignal.timeout(22000),body: JSON.stringify({ q,...(verified?{mode:'verified'}:{}), place:{lat:st.place.lat,lon:st.place.lon},ctx:{profile:st.profile,lang:st.lang,hist:st.hist} }) });
-  if (!r.ok) throw new Error('server ' + r.status);
-  return await r.json();
-}
-async function ask(q, en) {
-  q = S.cleanQuestion(q); if (!q || busy) return;
-  pushMsg('u', q);
-  const sf = S.safety(q, st.lang); if (sf) { pushMsg('a', sf, 'urgent'); return; }
-  if (!st.ctx || st.demo || st.stale) { pushMsg('a', 'Search a city first and I will answer from its live air data.'); return; }
-  busy = true; const requestSeq=loadSequence, requestProfile=st.profile, requestLang=st.lang; const prompt=String(en||q).trim().toLowerCase(),known=QS.find(x=>x.toLowerCase()===prompt),fb=known?S.answer(known,st.ctx):null,t = pushMsg('a', 'Thinking…', 'typing'); let result = null;
-  if (location.protocol.startsWith('http')) { try { result = await viaServer(q,!!en); } catch (_) {} }
-  if(requestSeq!==loadSequence||requestProfile!==st.profile||requestLang!==st.lang){t.textContent='Context changed. Please ask again.';t.classList.remove('typing');busy=false;return;}
-  const a=typeof result?.answer==='string'&&result.answer.trim()?result.answer:null;const text=a||(fb?'Local rule-based fallback (English; model data): '+fb:'The assistant server is unavailable. I cannot reliably answer this question offline. Use the current dashboard and planner for forecast-based guidance, or try again when the server is available.');
-  t.textContent=text; if(result&&result.sections&&result.evidence){t.textContent='';for(const [label,key] of [['Recommendation','recommendation'],['Why','reason'],['Limitations','limitation']]){const row=document.createElement('div'),heading=document.createElement('strong'),body=document.createElement('p');heading.textContent=label;body.textContent=result.sections[key];row.append(heading,body);t.append(row);}const evidence=document.createElement('small');evidence.textContent='Open-Meteo / CAMS · US AQI '+Math.round(result.evidence.aqi)+' · '+result.evidence.observedAt+' (UTC)';t.append(evidence);} t.classList.remove('typing'); $('aimode').dataset.answerMode='true';t.dataset.source=result&&result.source||'local';if(result?.source==='rules')$('aimode').textContent=result.reason==='provider_rate_limit'?'Rule-based · provider busy':'Rule-based · AI unavailable';else if(result?.source==='gemini')$('aimode').textContent='Gemini response';else if(result?.source==='verified')$('aimode').textContent='Verified model-data guidance · fixed rules';else if(!a)$('aimode').textContent=fb?'Local rule-based · server unavailable':'Assistant unavailable · no verified answer';else if(result.source==='offtopic')$('aimode').textContent='Outside assistant scope'; $('log').scrollTop = $('log').scrollHeight;
-  st.hist=st.hist.concat([{r:'u',t:q},{r:'a',t:text}]).slice(-8);busy=false;
-}
+const assistant=window.SvasaAssistantUI.init({S,$,esc,catalog:window.SvasaAssistantCatalog,st,getLoadSequence:()=>loadSequence,createElement:tag=>document.createElement(tag),request:(...args)=>fetch(...args),isOnline:()=>location.protocol.startsWith('http')});
 
 /* ---------- alerts ---------- */
 async function show_(t, b) {
@@ -316,7 +284,7 @@ function show(v) {
   if(v==='cities')drawCities();
   if(v==='family')renderFamily();
   if(v==='reports')reportController?.render();
-  if(v==='ask')refreshAIMode();
+  if(v==='ask')assistant.refreshMode();
   if(v==='plan'){if(!currentPlan)renderActivityTimes();renderReview();}
   window.scrollTo(0, 0);
 }
@@ -326,7 +294,7 @@ $('nav').addEventListener('click', e => { const b = e.target.closest('button[dat
 $('profile').innerHTML = Object.entries(S.PROFILES).map(([k, v]) => `<option value="${k}">${esc(v.name)}</option>`).join('');
 $('refreshair').onclick=()=>{if(st.place&&!$('refreshair').disabled)load(st.place);};
 const savedThreshold=store.get('svasa_alert_threshold',2);$('thr').value=[1,2,3].includes(savedThreshold)?String(savedThreshold):'2';$('thr').onchange=()=>store.set('svasa_alert_threshold',Number($('thr').value));
-function changeProfile(profile){if(!Object.hasOwn(S.PROFILES,profile)||profile===st.profile)return;invalidatePlan();clearReview();st.profile=profile;st.hist=[];$('profile').value=profile;if(st.place)store.set('svasa_last',{p:st.place,profile});reviewSnapshot=I.restore(store.get(reviewKey,null),S,cityKey(),profile);if(st.data)render();$('dayresult').textContent='Profile changed. Optimize again for this profile.';}
+function changeProfile(profile){if(!Object.hasOwn(S.PROFILES,profile)||profile===st.profile)return;assistant.invalidate();invalidatePlan();clearReview();st.profile=profile;st.hist=[];$('profile').value=profile;if(st.place)store.set('svasa_last',{p:st.place,profile});reviewSnapshot=I.restore(store.get(reviewKey,null),S,cityKey(),profile);if(st.data)render();$('dayresult').textContent='Profile changed. Optimize again for this profile.';}
 $('profile').onchange = e => changeProfile(e.target.value);
 $('q').addEventListener('input', e => { $('sugg').hidden = true; clearTimeout(suggTimer); suggTimer = setTimeout(() => suggest(e.target.value), 250); });
 $('q').addEventListener('keydown', e => { if (e.key === 'ArrowDown') { const b = $('sugg').querySelector('button'); if (b) { e.preventDefault(); b.focus(); } } if (e.key === 'Escape') $('sugg').hidden = true; });
@@ -360,16 +328,8 @@ $('notif').onclick = async () => {
 };
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; $('inst').hidden = false; });
 $('inst').onclick = async () => { if (deferredInstall) { const prompt=deferredInstall;deferredInstall=null;$('inst').hidden=true;try{await prompt.prompt();await prompt.userChoice;}catch(_){} } };addEventListener('appinstalled',()=>{deferredInstall=null;$('inst').hidden=true;});
-$('lang').innerHTML = Object.entries(S.LANGS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
-$('lang').onchange = e => { if(st.lang!==e.target.value)st.hist=[];st.lang = e.target.value; setAskLang(st.lang); };
-setAskLang('en');
-$('qs').onclick = e => { const b = e.target.closest('button'); if (b) ask(b.textContent, b.dataset.en); };
-$('af').onsubmit = e => { e.preventDefault(); const v = $('aq').value; $('aq').value = ''; ask(v); };
-pushMsg('a', 'Hi, I am Svasa. Ask me about the air in your city, when to go out, or whether you need a mask.');
-function getCapabilities(){if(!capabilities)capabilities=fetch('/api/health',{signal:AbortSignal.timeout(5000)}).then(r=>{if(!r.ok)throw Error('Health unavailable');return r.json();}).catch(()=>{capabilities=null;return null;});return capabilities;}
-function refreshAIMode(){const el=$('aimode');getCapabilities().then(j=>{st.serverAI=!!j?.ai;if(el.dataset.answerMode==='true')return;el.textContent=!j?'Service status unknown':st.serverAI?'Gemini configured · availability checked on request':'Rule-based answers';});}
 window.addEventListener('hashchange', () => show(location.hash.slice(1)));
-setInterval(() => { if (st.place && !document.hidden && !busy&&!$('refreshair').disabled) load(st.place); }, 5 * 60 * 1000);
+setInterval(() => { if (st.place && !document.hidden && !assistant.isBusy()&&!$('refreshair').disabled) load(st.place); }, 5 * 60 * 1000);
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {const register=()=>navigator.serviceWorker.register('sw.js').catch(()=>{});window.addEventListener('load',()=>{if('requestIdleCallback'in window)requestIdleCallback(register,{timeout:2500});else setTimeout(register,100);},{once:true});}
 
 $('onbchips').innerHTML = Object.entries(S.PROFILES).map(([k, v]) => `<button type="button" class="chip" data-k="${k}">${esc(v.name)}</button>`).join('');
