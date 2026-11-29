@@ -90,7 +90,7 @@ Browser · responsive HTML/CSS · generated JS · service worker
        └─ Upstash Redis → rate limits, provider budget, push subscriptions
 ```
 
-Shared decision logic: `frontend/js/core.js` and `frontend/js/intelligence.js`. Reports and notifications have dedicated modules. Browser bundles and inline style CSP hashes are synchronized by checked scripts. The service worker never caches API responses. One direct runtime dependency is locked with integrity hashes.
+Shared decision logic: `frontend/js/core.js` and `frontend/js/intelligence.js`. Reports, notifications, forecast charts and decision-lab presentation have dedicated controllers with explicit dependencies. The main controller coordinates navigation and shared state; the computational engine remains separately testable. Browser bundles and inline style CSP hashes are synchronized by checked scripts. The service worker never caches API responses. One direct runtime dependency is locked with integrity hashes.
 
 ## Verification
 

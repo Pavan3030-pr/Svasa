@@ -63,3 +63,7 @@ Prior strict run 46104678988 attempt 2 failed under shared cooldown; the previou
 ### Final submission hardening
 
 Added deterministic HTTP boundary and static asset tests, representation-specific ETags and HEAD handling, symlink containment, and a bounded service-worker app-shell cache. These changes preserve deployed feature behavior. The release gate continues to require its full browser and security suites. No additional Gemini quota or external spend is required by these new checks.
+
+### Controller decomposition
+
+Extracted forecast visualization and decision-lab UI into independently instantiable controllers. Existing algorithms, output text and layout are preserved. A dedicated test exercises rendering, stale-state suppression, input escaping, examples and change invalidation without a browser. Generated bundles remain reproducible and the browser regression suite remains mandatory.

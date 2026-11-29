@@ -1,4 +1,4 @@
-// Generated from core.js, intelligence.js, reports.js, push-ui.js and app.js. Run npm run sync:app.
+// Generated from modular frontend sources. Run npm run sync:app.
 (function (root) {
   const BANDS = [
     { max: 50, key: 'good', label: 'Good', color: '#2e9e6b', bg: '#e6f6ee', ink: '#1f724d' },
@@ -695,6 +695,107 @@ root.addEventListener('svasa-alert-settings',initPush);
 }};})(window);
 
 ;
+/* Forecast and dashboard presentation. No provider access or persistent state. */
+(function(root,factory){'use strict';if(typeof module==='object'&&module.exports)module.exports=factory;else root.SvasaCharts={init:factory};})(typeof window==='undefined'?globalThis:window,function({S,$,esc,legend,getState,viewportWidth}){
+'use strict';
+function drawChart(h, win) {
+  if (!h.length) { $('chart').innerHTML = '<p class="muted">No hourly forecast available.</p>'; return; }
+  const L = 34, W = Math.max(680, h.length * 26 + L + 8), H = 220, top = 18, base = H - 28;
+  const max = Math.max(150, ...h.map(x => x.aqi || 0)), Y = v => base - v / max * (base - top);
+  const grid = [50, 100, 150, 200, 300].filter(v => v <= max).map(v => `<line x1="${L}" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" stroke="#e4e8eb"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`).join('');
+  const bars = h.map((x, i) => {
+    const known = S.band(x.aqi), v = known ? x.aqi : 0, bb = known || {color:'#a3afa8'}, inw = win && i >= win.index && i < win.index + 2, cx = L + i * 26 + 14, y = Y(v);
+    return `<g data-i="${i}"><rect x="${L + i * 26 + 4}" y="${y}" width="20" height="${Math.max(2, base - y)}" rx="5" fill="${bb.color}"${inw ? ' stroke="#0f1f23" stroke-width="2.5"' : ''}/><text class="v" x="${cx}" y="${y - 4}" text-anchor="middle">${known ? Math.round(v) : '—'}</text>${i % 3 === 0 ? `<text x="${cx}" y="${H - 10}" text-anchor="middle">${esc(x.time.slice(11, 13))}h</text>` : ''}</g>`;
+  }).join('');
+  $('chart').innerHTML = `<svg width="${W}" height="${H}" role="img" aria-label="Hourly AQI for the next 24 hours with values. Outlined bars mark the cleanest window.">${grid}${bars}</svg>` + legend();
+}
+function drawHistory(c,data) {
+  const days = S.lastDays(S.dailyAvg(data), c.time.slice(0, 10), 7), ins = S.insights(days), vw = S.vsWeek(days, c.time.slice(0, 10));
+  $('histtxt').textContent = ins ? `Best day ${ins.best.date} (AQI ${ins.best.avg}), worst ${ins.worst.date} (AQI ${ins.worst.avg}). ${ins.over} of ${days.length} days averaged above 100.` + (vw === null ? '' : ` Today is ${Math.abs(vw)}% ${vw >= 0 ? 'higher' : 'lower'} than the average of the previous days.`) : 'No history available.';
+  const max = Math.max(150, ...days.map(x => x.avg));
+  $('hist').innerHTML = `<svg width="${Math.max(480, days.length * 64)}" height="170" role="img" aria-label="Daily average AQI">` + days.map((d, i) => {
+    const bh = Math.max(3, d.avg / max * 110), bb = S.band(d.avg);
+    return `<g><title>${esc(d.date)} AQI ${d.avg}</title><rect x="${i * 64 + 8}" y="${130 - bh}" width="46" height="${bh}" rx="6" fill="${bb.color}"/><text x="${i * 64 + 31}" y="${124 - bh}" text-anchor="middle">${d.avg}</text><text x="${i * 64 + 31}" y="150" text-anchor="middle">${esc(d.date.slice(5))}</text></g>`;
+  }).join('') + '</svg>' + legend();
+}
+
+function renderScale(b,fresh){
+ $('scalecurrent').textContent=b?(fresh?b.label:'Reference only · '+b.label):'Waiting for a reading';
+ for(const cell of $('scalebands').children){const selected=!!b&&fresh&&cell.dataset.band===b.key;cell.classList.toggle('scaleactive',selected);if(selected)cell.setAttribute('aria-current','true');else cell.removeAttribute('aria-current');}
+}
+function drawStrip(hrs,win){
+ const hours=hrs.slice(0,12),max=Math.max(150,...hours.filter(x=>S.band(x.aqi)).map(x=>x.aqi)),fresh=!getState().demo&&!getState().stale;
+ $('strip').innerHTML=hours.map((x,i)=>{const b=S.band(x.aqi),chosen=fresh&&win&&i>=win.index&&i<win.index+2;return `<div class="hr ${chosen?'hourchosen':''}" aria-label="${esc(x.time.slice(11,16))}, US AQI ${b?Math.round(x.aqi):'unavailable'}${chosen?', recommended lower-pollution window':''}"><span>${esc(x.time.slice(11,16))}</span><b>${b?Math.round(x.aqi):'—'}</b><div class="hourtrack" aria-hidden="true"><i style="height:${b?Math.max(3,x.aqi/max*100):0}%;background:${b?b.color:'#9ca3af'}"></i></div></div>`;}).join('')||'<p class="muted">No hourly data.</p>';
+ $('stripnote').textContent=!fresh?'Reference only · fresh forecast required':win&&win.index<12?'Outlined hours mark the lower-pollution window.':win?'Best window appears later in the 24-hour forecast.':'No complete two-hour window available.';
+}
+function drawDisp() {
+  const d = S.dispersion(getState().wx, getState().ctx.aqi);
+  $('disp').innerHTML = d ? `<p class="lead" style="margin:0">${esc(d.text)}</p><div class="drv"><div><small>Dispersion</small><b>${esc(d.level)}</b></div><div><small>Wind</small><b>${getState().wx.w} km/h</b></div><div><small>Humidity</small><b>${getState().wx.h}%</b></div><div><small>Temperature</small><b>${getState().wx.t}°C</b></div></div>` : '<p class="muted">Weather data is unavailable right now.</p>';
+}
+function tip(e) {
+  const g = e.target.closest && e.target.closest('g[data-i]'), t = $('tip');
+  const x = g && getState().hrs && getState().hrs[+g.dataset.i]; if (!x) { t.hidden = true; return; }
+  const b = S.band(x.aqi), v = b?Math.round(x.aqi):'Unavailable', h = +x.time.slice(11, 13);
+  t.innerHTML = `<b>${String(h).padStart(2, '0')}:00–${String((h + 1) % 24).padStart(2, '0')}:00</b><br>AQI ${v} · ${esc(b?b.label:'Missing data')}` + (typeof x.pm2_5 === 'number' ? `<br>PM2.5 ${x.pm2_5.toFixed(0)} µg/m³` : '');
+  t.hidden = false; t.style.left = Math.max(8, Math.min(viewportWidth() - 240, e.clientX + 12)) + 'px'; t.style.top = Math.max(8, e.clientY - 70) + 'px';
+}
+['pointerover', 'pointermove', 'pointerdown'].forEach(ev => $('chart').addEventListener(ev, tip));
+$('chart').addEventListener('pointerleave', () => { $('tip').hidden = true; });
+
+return {drawChart,drawHistory,renderScale,drawStrip,drawDisp};
+});
+
+;
+/* Indoor, travel and family scenario controllers. Computation remains in intelligence.js. */
+(function(root,factory){'use strict';if(typeof module==='object'&&module.exports)module.exports=factory;else root.SvasaDecisionLabs={init:factory};})(typeof window==='undefined'?globalThis:window,function({$,queryAll,S,I,esc,fmtTime,forecast,getPlace,getFamily}){
+'use strict';
+function resetLabs(){
+ $('indoorresult').textContent='Use a fresh forecast and compare scenarios.';
+ $('travelresult').textContent='Enter both factors to compare travel choices.';
+ $('familyfairness').textContent='Fresh forecast and family profiles required.';
+}
+const labNumber=id=>$(id).value.trim()===''?NaN:Number($(id).value);
+let travelExample=false;
+queryAll('[data-planner-jump]').forEach(b=>b.onclick=()=>{
+ const id={day:'dailyworkspace',indoor:'indoorlab',travel:'travellab'}[b.dataset.plannerJump],target=$(id);
+ if(!target)return;
+ if(target.tagName==='DETAILS'){target.open=true;target.querySelector('summary').focus({preventScroll:true});}
+ else{$('optimizeday').focus({preventScroll:true});}
+ target.scrollIntoView({block:'start',behavior:'instant'});
+});
+$('travelexample').onclick=()=>{
+ const values={travelmodea:'Car',travelkma:'5',travelmina:'20',travelfactora:'100',travelmodeb:'Bus',travelkmb:'5',travelminb:'30',travelfactorb:'40'};
+ for(const [id,value] of Object.entries(values))$(id).value=value;
+ travelExample=true;$('travelexamplelabel').textContent='Illustrative factors only — not verified vehicle or regional values.';
+ $('travelresult').textContent='Example loaded. Compare choices to see the trade-off.';
+};
+function labMetric(value,unit){return value.toFixed(1)+' '+unit;}
+$('indoorform').oninput=()=>$('indoorresult').textContent='Inputs changed. Compare scenarios again.';
+$('travelform').oninput=()=>{$('travelresult').textContent='Inputs changed. Compare choices again.';if(travelExample)$('travelexamplelabel').textContent='Example edited: verify every factor before applying to a real trip.';};
+$('indoorform').onsubmit=e=>{
+ e.preventDefault();
+ const input={volume:labNumber('roomvolume'),ach:labNumber('roomach'),initial:labNumber('roominitial'),sourceMg:labNumber('roomsource'),cadr:labNumber('roomcadr'),penetration:labNumber('roompenetration'),deposition:labNumber('roomdeposition')},r=I.indoor(forecast(),input,S),el=$('indoorresult');
+ if(!r){el.textContent='Six consecutive fresh PM2.5 forecast hours and valid inputs are required.';return;}
+ const vals=[['Without particle filter',r.baseline.mean],['With selected CADR',r.filtered.mean],['Filter + 25% outdoor PM2.5',r.stress.mean]];
+ el.innerHTML='<p class="section-kicker">SIX-HOUR SCENARIO · '+esc(getPlace()?.name||'')+'</p><h3>'+esc(fmtTime(r.start))+' – '+esc(fmtTime(r.end))+'</h3><div class="lab-metrics">'+vals.map(([label,n])=>'<div><small>'+esc(label)+'</small><strong>'+labMetric(n,'µg/m³')+'</strong><small>Modelled mean indoor PM2.5</small></div>').join('')+'</div><p>Selected CADR adds '+r.equivalentACH.toFixed(2)+' equivalent particle-cleaning air changes per hour, without changing outdoor ventilation.</p><div class="lab-rows">'+r.filtered.rows.map((x,i)=>'<div><span>'+esc(x.time.slice(11,16))+'</span><span>'+labMetric(r.baseline.rows[i].mean,'µg/m³')+'</span><strong>'+labMetric(x.mean,'µg/m³')+'</strong></div>').join('')+'</div><p class="foot">Rows show hour start, no filter, selected filter. Scenario assumes constant inputs and perfect mixing. The +25% stress case is illustrative, not a confidence bound.</p>';
+};
+$('travelform').onsubmit=e=>{
+ e.preventDefault();const opts=['a','b'].map(k=>({mode:$('travelmode'+k).value,km:labNumber('travelkm'+k),minutes:labNumber('travelmin'+k),factor:labNumber('travelfactor'+k)})),r=I.travel(forecast(),opts,S),el=$('travelresult');
+ if(!r){el.textContent='Valid input factors and enough consecutive fresh forecast hours are required.';return;}
+ el.innerHTML='<p class="section-kicker">TRAVEL TRADE-OFF · '+esc(getPlace()?.name||'')+'</p>'+(travelExample?'<p class="foot">Includes illustrative assumptions; verify factors before using for real decisions.</p>':'')+'<h3>Departure '+esc(fmtTime(r.start))+'</h3><div class="lab-metrics travel-metrics">'+r.rows.map((x,i)=>'<div><small>Option '+(i?'B':'A')+' · '+esc(x.mode)+'</small><strong>'+x.kg.toFixed(3)+' kg CO₂e</strong><span>'+labMetric(x.ambient,'µg·h/m³')+' ambient proxy</span><small>'+x.minutes+' min · '+x.km+' km</small></div>').join('')+'</div><p>'+ (r.dominant===null?'Trade-off: neither choice is strictly better on all three metrics.':'Option '+(r.dominant?'B':'A')+' is no worse on all three metrics and better on at least one.')+'</p><p class="foot">Based on your factors and durations. No route-specific exposure or health outcome is inferred.</p>';
+};
+function renderFamilyFairness(){
+ const family=getFamily();
+ const el=$('familyfairness'),r=I.familyFairness(forecast(),family,S,2);
+ if(!r){el.textContent=family.length?'Two consecutive fresh forecast hours required for resilience planning.':'Add family profiles to compare a resilient shared window.';return;}
+ el.innerHTML='<p class="section-kicker">FAMILY FAIRNESS / FORECAST RESILIENCE</p><h3>'+esc(fmtTime(r.slot.start))+' – '+esc(fmtTime(r.slot.end))+'</h3><p>Worst tested scenario: '+r.count+' of '+r.levels.length+' profiles require caution · '+labMetric(r.exposure,'µg·h/m³')+' outdoor proxy.</p><div class="lab-rows">'+r.levels.map(x=>'<div><strong>'+esc(x.name)+'</strong><span>Nominal: '+(x.nominal>=2?'Caution':'Lower caution')+'</span><span>Worst: '+(x.worst>=2?'Caution':'Lower caution')+'</span></div>').join('')+'</div><p class="foot">Prioritizes the highest profile caution level across four illustrative scenarios, then number requiring caution and pollution. Shared two-hour activity only; not separate calendars or a safety guarantee.</p>';
+}
+
+
+return {resetLabs,renderFamilyFairness};
+});
+
+;
 (function () {
 'use strict';
 const S = window.Svasa, $ = id => document.getElementById(id);
@@ -842,17 +943,7 @@ function renderSavedPlaces(){
 $('railsave').onclick=()=>{if(!st.place||savedPlaces.length>=5||savedPlaces.some(x=>samePlace(x,st.place)))return;const next=[...savedPlaces,{name:st.place.name,lat:st.place.lat,lon:st.place.lon}];if(!store.set('svasa_saved_places',next)){$('railplacestatus').textContent='Could not save on this device.';return;}savedPlaces=next;renderSavedPlaces();$('railplacestatus').textContent='City saved on this device.';inbox?.emit('Location saved','Open your saved locations from Today.','today');};
 $('railplaces').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.place!==undefined){const place=savedPlaces[Number(b.dataset.place)];if(place){load(place);show('today');}}else if(b.dataset.unsave!==undefined){const next=savedPlaces.filter((_,i)=>i!==Number(b.dataset.unsave));if(store.set('svasa_saved_places',next)){savedPlaces=next;renderSavedPlaces();$('railplacestatus').textContent='Location removed.';}else $('railplacestatus').textContent='Could not remove location.';}};
 $('railplan').onclick=()=>{show('plan');$('planwindowhint').scrollIntoView({block:'nearest'});};$('railforecast').onclick=()=>show('hourly');$('railcompare').onclick=()=>show('cities');
-function drawChart(h, win) {
-  if (!h.length) { $('chart').innerHTML = '<p class="muted">No hourly forecast available.</p>'; return; }
-  const L = 34, W = Math.max(680, h.length * 26 + L + 8), H = 220, top = 18, base = H - 28;
-  const max = Math.max(150, ...h.map(x => x.aqi || 0)), Y = v => base - v / max * (base - top);
-  const grid = [50, 100, 150, 200, 300].filter(v => v <= max).map(v => `<line x1="${L}" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" stroke="#e4e8eb"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`).join('');
-  const bars = h.map((x, i) => {
-    const known = S.band(x.aqi), v = known ? x.aqi : 0, bb = known || {color:'#a3afa8'}, inw = win && i >= win.index && i < win.index + 2, cx = L + i * 26 + 14, y = Y(v);
-    return `<g data-i="${i}"><rect x="${L + i * 26 + 4}" y="${y}" width="20" height="${Math.max(2, base - y)}" rx="5" fill="${bb.color}"${inw ? ' stroke="#0f1f23" stroke-width="2.5"' : ''}/><text class="v" x="${cx}" y="${y - 4}" text-anchor="middle">${known ? Math.round(v) : '—'}</text>${i % 3 === 0 ? `<text x="${cx}" y="${H - 10}" text-anchor="middle">${esc(x.time.slice(11, 13))}h</text>` : ''}</g>`;
-  }).join('');
-  $('chart').innerHTML = `<svg width="${W}" height="${H}" role="img" aria-label="Hourly AQI for the next 24 hours with values. Outlined bars mark the cleanest window.">${grid}${bars}</svg>` + legend();
-}
+const {drawChart,drawHistory,renderScale,drawStrip,drawDisp}=window.SvasaCharts.init({S,$,esc,legend,getState:()=>st,viewportWidth:()=>innerWidth});
 async function loadHistory(){
   if(!st.data||st.demo||st.stale){$('histtxt').textContent='Fresh history unavailable.';$('hist').textContent='';return;}
   const seq=loadSequence,p=st.place,c=st.data.current;
@@ -862,39 +953,7 @@ async function loadHistory(){
   historyRequest=jget(`${AQ}?latitude=${p.lat}&longitude=${p.lon}&hourly=us_aqi&forecast_days=1&past_days=7&timezone=auto`);
   try{const data=await historyRequest;if(seq!==loadSequence)return;historyReading=data;drawHistory(c,data);}catch(_){if(seq===loadSequence)$('histtxt').textContent='History temporarily unavailable. Reopen Forecast to retry.';}finally{if(seq===loadSequence)historyRequest=null;}
 }
-function drawHistory(c,data) {
-  const days = S.lastDays(S.dailyAvg(data), c.time.slice(0, 10), 7), ins = S.insights(days), vw = S.vsWeek(days, c.time.slice(0, 10));
-  $('histtxt').textContent = ins ? `Best day ${ins.best.date} (AQI ${ins.best.avg}), worst ${ins.worst.date} (AQI ${ins.worst.avg}). ${ins.over} of ${days.length} days averaged above 100.` + (vw === null ? '' : ` Today is ${Math.abs(vw)}% ${vw >= 0 ? 'higher' : 'lower'} than the average of the previous days.`) : 'No history available.';
-  const max = Math.max(150, ...days.map(x => x.avg));
-  $('hist').innerHTML = `<svg width="${Math.max(480, days.length * 64)}" height="170" role="img" aria-label="Daily average AQI">` + days.map((d, i) => {
-    const bh = Math.max(3, d.avg / max * 110), bb = S.band(d.avg);
-    return `<g><title>${esc(d.date)} AQI ${d.avg}</title><rect x="${i * 64 + 8}" y="${130 - bh}" width="46" height="${bh}" rx="6" fill="${bb.color}"/><text x="${i * 64 + 31}" y="${124 - bh}" text-anchor="middle">${d.avg}</text><text x="${i * 64 + 31}" y="150" text-anchor="middle">${esc(d.date.slice(5))}</text></g>`;
-  }).join('') + '</svg>' + legend();
-}
-
-function renderScale(b,fresh){
- $('scalecurrent').textContent=b?(fresh?b.label:'Reference only · '+b.label):'Waiting for a reading';
- for(const cell of $('scalebands').children){const selected=!!b&&fresh&&cell.dataset.band===b.key;cell.classList.toggle('scaleactive',selected);if(selected)cell.setAttribute('aria-current','true');else cell.removeAttribute('aria-current');}
-}
-function drawStrip(hrs,win){
- const hours=hrs.slice(0,12),max=Math.max(150,...hours.filter(x=>S.band(x.aqi)).map(x=>x.aqi)),fresh=!st.demo&&!st.stale;
- $('strip').innerHTML=hours.map((x,i)=>{const b=S.band(x.aqi),chosen=fresh&&win&&i>=win.index&&i<win.index+2;return `<div class="hr ${chosen?'hourchosen':''}" aria-label="${esc(x.time.slice(11,16))}, US AQI ${b?Math.round(x.aqi):'unavailable'}${chosen?', recommended lower-pollution window':''}"><span>${esc(x.time.slice(11,16))}</span><b>${b?Math.round(x.aqi):'—'}</b><div class="hourtrack" aria-hidden="true"><i style="height:${b?Math.max(3,x.aqi/max*100):0}%;background:${b?b.color:'#9ca3af'}"></i></div></div>`;}).join('')||'<p class="muted">No hourly data.</p>';
- $('stripnote').textContent=!fresh?'Reference only · fresh forecast required':win&&win.index<12?'Outlined hours mark the lower-pollution window.':win?'Best window appears later in the 24-hour forecast.':'No complete two-hour window available.';
-}
 $('openforecast').onclick=()=>show('hourly');
-function drawDisp() {
-  const d = S.dispersion(st.wx, st.ctx.aqi);
-  $('disp').innerHTML = d ? `<p class="lead" style="margin:0">${esc(d.text)}</p><div class="drv"><div><small>Dispersion</small><b>${esc(d.level)}</b></div><div><small>Wind</small><b>${st.wx.w} km/h</b></div><div><small>Humidity</small><b>${st.wx.h}%</b></div><div><small>Temperature</small><b>${st.wx.t}°C</b></div></div>` : '<p class="muted">Weather data is unavailable right now.</p>';
-}
-function tip(e) {
-  const g = e.target.closest && e.target.closest('g[data-i]'), t = $('tip');
-  const x = g && st.hrs && st.hrs[+g.dataset.i]; if (!x) { t.hidden = true; return; }
-  const b = S.band(x.aqi), v = b?Math.round(x.aqi):'Unavailable', h = +x.time.slice(11, 13);
-  t.innerHTML = `<b>${String(h).padStart(2, '0')}:00–${String((h + 1) % 24).padStart(2, '0')}:00</b><br>AQI ${v} · ${esc(b?b.label:'Missing data')}` + (typeof x.pm2_5 === 'number' ? `<br>PM2.5 ${x.pm2_5.toFixed(0)} µg/m³` : '');
-  t.hidden = false; t.style.left = Math.max(8, Math.min(innerWidth - 240, e.clientX + 12)) + 'px'; t.style.top = Math.max(8, e.clientY - 70) + 'px';
-}
-['pointerover', 'pointermove', 'pointerdown'].forEach(ev => $('chart').addEventListener(ev, tip));
-$('chart').addEventListener('pointerleave', () => { $('tip').hidden = true; });
 async function reverse(lat, lon) {
   try { const r = await jget(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`); const n = r.city || r.locality || r.principalSubdivision; return n ? n + (r.countryName ? ', ' + r.countryName : '') : null; }
   catch (_) { return null; }
@@ -1170,46 +1229,7 @@ if(!Array.isArray(family))family=[];
 family=family.filter(x=>x&&typeof x.name==='string'&&Object.hasOwn(S.PROFILES,x.profile)).slice(0,6);
 const forecast=()=>st.data&&!st.demo&&!st.stale?S.hourlyFrom(st.data,st.data.current.time):[];
 
-function resetLabs(){
- $('indoorresult').textContent='Use a fresh forecast and compare scenarios.';
- $('travelresult').textContent='Enter both factors to compare travel choices.';
- $('familyfairness').textContent='Fresh forecast and family profiles required.';
-}
-const labNumber=id=>$(id).value.trim()===''?NaN:Number($(id).value);
-let travelExample=false;
-document.querySelectorAll('[data-planner-jump]').forEach(b=>b.onclick=()=>{
- const id={day:'dailyworkspace',indoor:'indoorlab',travel:'travellab'}[b.dataset.plannerJump],target=$(id);
- if(!target)return;
- if(target.tagName==='DETAILS'){target.open=true;target.querySelector('summary').focus({preventScroll:true});}
- else{$('optimizeday').focus({preventScroll:true});}
- target.scrollIntoView({block:'start',behavior:'instant'});
-});
-$('travelexample').onclick=()=>{
- const values={travelmodea:'Car',travelkma:'5',travelmina:'20',travelfactora:'100',travelmodeb:'Bus',travelkmb:'5',travelminb:'30',travelfactorb:'40'};
- for(const [id,value] of Object.entries(values))$(id).value=value;
- travelExample=true;$('travelexamplelabel').textContent='Illustrative factors only — not verified vehicle or regional values.';
- $('travelresult').textContent='Example loaded. Compare choices to see the trade-off.';
-};
-function labMetric(value,unit){return value.toFixed(1)+' '+unit;}
-$('indoorform').oninput=()=>$('indoorresult').textContent='Inputs changed. Compare scenarios again.';
-$('travelform').oninput=()=>{$('travelresult').textContent='Inputs changed. Compare choices again.';if(travelExample)$('travelexamplelabel').textContent='Example edited: verify every factor before applying to a real trip.';};
-$('indoorform').onsubmit=e=>{
- e.preventDefault();
- const input={volume:labNumber('roomvolume'),ach:labNumber('roomach'),initial:labNumber('roominitial'),sourceMg:labNumber('roomsource'),cadr:labNumber('roomcadr'),penetration:labNumber('roompenetration'),deposition:labNumber('roomdeposition')},r=I.indoor(forecast(),input,S),el=$('indoorresult');
- if(!r){el.textContent='Six consecutive fresh PM2.5 forecast hours and valid inputs are required.';return;}
- const vals=[['Without particle filter',r.baseline.mean],['With selected CADR',r.filtered.mean],['Filter + 25% outdoor PM2.5',r.stress.mean]];
- el.innerHTML='<p class="section-kicker">SIX-HOUR SCENARIO · '+esc(st.place?.name||'')+'</p><h3>'+esc(fmtTime(r.start))+' – '+esc(fmtTime(r.end))+'</h3><div class="lab-metrics">'+vals.map(([label,n])=>'<div><small>'+esc(label)+'</small><strong>'+labMetric(n,'µg/m³')+'</strong><small>Modelled mean indoor PM2.5</small></div>').join('')+'</div><p>Selected CADR adds '+r.equivalentACH.toFixed(2)+' equivalent particle-cleaning air changes per hour, without changing outdoor ventilation.</p><div class="lab-rows">'+r.filtered.rows.map((x,i)=>'<div><span>'+esc(x.time.slice(11,16))+'</span><span>'+labMetric(r.baseline.rows[i].mean,'µg/m³')+'</span><strong>'+labMetric(x.mean,'µg/m³')+'</strong></div>').join('')+'</div><p class="foot">Rows show hour start, no filter, selected filter. Scenario assumes constant inputs and perfect mixing. The +25% stress case is illustrative, not a confidence bound.</p>';
-};
-$('travelform').onsubmit=e=>{
- e.preventDefault();const opts=['a','b'].map(k=>({mode:$('travelmode'+k).value,km:labNumber('travelkm'+k),minutes:labNumber('travelmin'+k),factor:labNumber('travelfactor'+k)})),r=I.travel(forecast(),opts,S),el=$('travelresult');
- if(!r){el.textContent='Valid input factors and enough consecutive fresh forecast hours are required.';return;}
- el.innerHTML='<p class="section-kicker">TRAVEL TRADE-OFF · '+esc(st.place?.name||'')+'</p>'+(travelExample?'<p class="foot">Includes illustrative assumptions; verify factors before using for real decisions.</p>':'')+'<h3>Departure '+esc(fmtTime(r.start))+'</h3><div class="lab-metrics travel-metrics">'+r.rows.map((x,i)=>'<div><small>Option '+(i?'B':'A')+' · '+esc(x.mode)+'</small><strong>'+x.kg.toFixed(3)+' kg CO₂e</strong><span>'+labMetric(x.ambient,'µg·h/m³')+' ambient proxy</span><small>'+x.minutes+' min · '+x.km+' km</small></div>').join('')+'</div><p>'+ (r.dominant===null?'Trade-off: neither choice is strictly better on all three metrics.':'Option '+(r.dominant?'B':'A')+' is no worse on all three metrics and better on at least one.')+'</p><p class="foot">Based on your factors and durations. No route-specific exposure or health outcome is inferred.</p>';
-};
-function renderFamilyFairness(){
- const el=$('familyfairness'),r=I.familyFairness(forecast(),family,S,2);
- if(!r){el.textContent=family.length?'Two consecutive fresh forecast hours required for resilience planning.':'Add family profiles to compare a resilient shared window.';return;}
- el.innerHTML='<p class="section-kicker">FAMILY FAIRNESS / FORECAST RESILIENCE</p><h3>'+esc(fmtTime(r.slot.start))+' – '+esc(fmtTime(r.slot.end))+'</h3><p>Worst tested scenario: '+r.count+' of '+r.levels.length+' profiles require caution · '+labMetric(r.exposure,'µg·h/m³')+' outdoor proxy.</p><div class="lab-rows">'+r.levels.map(x=>'<div><strong>'+esc(x.name)+'</strong><span>Nominal: '+(x.nominal>=2?'Caution':'Lower caution')+'</span><span>Worst: '+(x.worst>=2?'Caution':'Lower caution')+'</span></div>').join('')+'</div><p class="foot">Prioritizes the highest profile caution level across four illustrative scenarios, then number requiring caution and pollution. Shared two-hour activity only; not separate calendars or a safety guarantee.</p>';
-}
+const {resetLabs,renderFamilyFairness}=window.SvasaDecisionLabs.init({$,queryAll:selector=>document.querySelectorAll(selector),S,I,esc,fmtTime,forecast,getPlace:()=>st.place,getFamily:()=>family});
 
 function invalidatePlan(){currentPlan=null;decisionPlans=null;$('saveplan').disabled=true;$('decisionchoices').hidden=true;$('parallelfutures').hidden=true;$('resilience').hidden=true;$('constraintconflict').hidden=true;$('decisionproof').hidden=true;$('proofstatus').textContent='';}
 function renderActivityTimes(){
